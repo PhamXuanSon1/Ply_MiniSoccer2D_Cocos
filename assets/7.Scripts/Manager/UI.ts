@@ -63,7 +63,8 @@ try{
     }
 
     private lastEndGameTap = 0;
-    private onEndGameTap() {
+    /** Node nhận cảm ứng nuốt mất TOUCH_START của `input`, nên node chạm được phải tự gọi hàm này. */
+    onEndGameTap() {
         // Điện thoại có thể bắn cả touch lẫn mouse giả lập cho cùng 1 lần chạm -> bỏ lần trùng
         const now = Date.now();
         if (now - this.lastEndGameTap < 500) return;

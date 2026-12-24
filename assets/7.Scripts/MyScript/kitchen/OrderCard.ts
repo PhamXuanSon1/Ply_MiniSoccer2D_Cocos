@@ -1,4 +1,5 @@
 import { _decorator, Component, Node, Sprite, SpriteFrame, Tween, tween, UITransform, Vec3 } from 'cc';
+import { FxType, Ply_SoundManager } from '../ScriptTemplate/Ply_SoundManager';
 const { ccclass, property } = _decorator;
 
 /** Thẻ order: bóng cầu thủ, các ô trống / tick / X. Màn mở đầu nằm ở OrderHook. KitchenLayout đặt node này, mọi animation chạy trên `body`. */
@@ -77,7 +78,10 @@ export class OrderCard extends Component {
             Tween.stopAllByTarget(body);
             tween(body)
                 .to(0.25, { position: new Vec3(0, 1300, 0) }, { easing: 'backIn' })
-                .call(() => this.setRound(silhouette, slotCount))
+                .call(() => {
+                    this.setRound(silhouette, slotCount);
+                    Ply_SoundManager.Ins?.playFxOneShot(FxType.CardWhoosh);
+                })
                 .to(0.4, { position: new Vec3() }, { easing: 'backOut' })
                 .call(() => resolve())
                 .start();

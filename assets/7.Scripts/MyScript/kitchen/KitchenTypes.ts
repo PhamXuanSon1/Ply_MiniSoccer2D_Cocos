@@ -8,7 +8,7 @@ export enum KitchenState {
     Playing,
     /** Item đang rơi vào nồi / nhân vật đang diễn / đang reset hoặc đổi lượt. */
     Busy,
-    /** Lượt cuối: chạm bất kỳ đâu mở store. */
+    /** Lượt cuối hoặc đã hết số lần chơi lại: không chơi nữa, chạm bất kỳ đâu mở store. */
     StoreGate,
 }
 
@@ -23,6 +23,9 @@ export class KitchenFailEntry {
 
     @property({ range: [0.2, 1, 0.01], slide: true, tooltip: 'Phần thân trồi lên khỏi mặt nước (0..1)' })
     rise = 0.62;
+
+    @property({ type: Enum(FxType), tooltip: 'Âm thanh lúc nhân vật trồi lên' })
+    fx: FxType = FxType.Cry;
 }
 
 @ccclass('KitchenRound')

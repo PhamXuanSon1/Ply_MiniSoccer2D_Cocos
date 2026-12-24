@@ -22,10 +22,15 @@ export enum FxType {
     KickBall = 12,
     Boil = 13,
     ItemDrop = 14,
+    ItemClick = 15,
+    CardWhoosh = 16,
+    TextPop = 17,
+    GoatSlam = 18,
+    ManHappy = 19,
 }
 Enum(FxType);
 
-const FX_TYPE_COUNT = 15;
+const FX_TYPE_COUNT = 20;
 
 /**
  * Cau hinh du lieu am thanh.
@@ -92,6 +97,21 @@ class FxAudio {
 
     @property({ type: SoundData, tooltip: 'item_drop.mp3 - Item rơi vào nồi' })
     itemDrop: SoundData = new SoundData();
+
+    @property({ type: SoundData, tooltip: 'ClickBox.mp3 - Chạm vào item trên bàn' })
+    itemClick: SoundData = new SoundData();
+
+    @property({ type: SoundData, tooltip: 'clothes-drop.mp3 - Thẻ order rơi xuống' })
+    cardWhoosh: SoundData = new SoundData();
+
+    @property({ type: SoundData, tooltip: 'text_pop.mp3 - COOK THE và các ô trống bật ra' })
+    textPop: SoundData = new SoundData();
+
+    @property({ type: SoundData, tooltip: 'WoodenDoor Small.mp3 - GOAT! đập xuống thẻ' })
+    goatSlam: SoundData = new SoundData();
+
+    @property({ type: SoundData, tooltip: 'man_happy.mp3 - Nhân vật reo khi thắng' })
+    manHappy: SoundData = new SoundData();
 }
 
 /** Ten truong trong FxAudio theo tung FxType. */
@@ -111,6 +131,11 @@ const FX_FIELDS: Record<FxType, keyof FxAudio> = {
     [FxType.KickBall]: 'kickBall',
     [FxType.Boil]: 'boil',
     [FxType.ItemDrop]: 'itemDrop',
+    [FxType.ItemClick]: 'itemClick',
+    [FxType.CardWhoosh]: 'cardWhoosh',
+    [FxType.TextPop]: 'textPop',
+    [FxType.GoatSlam]: 'goatSlam',
+    [FxType.ManHappy]: 'manHappy',
 };
 
 /**
@@ -152,6 +177,9 @@ export class Ply_SoundManager extends Ply_Singleton {
     /** Cac FX dang lap (playLoopFx) de phat lai sau khi he thong tam dung am thanh. */
     private readonly loopingFx = new Set<FxType>();
 
+    /** Trinh duyet da cho phat tieng: engine chi bao STARTED khi AudioContext dang chay. */
+    private unlocked: boolean = false;
+
     /** Khong phat FX khi nguoi choi mute hoac he thong dang tam dung am thanh. */
     private get isBlocked(): boolean {
         return this.isMute || this.systemPaused;
@@ -165,6 +193,7 @@ export class Ply_SoundManager extends Ply_Singleton {
 
     start() {
         this.bindSystemEvents();
+        this.listenForUnlock();
         this.schedule(this.checkWindowVolume, 1);
         this.checkWindowVolume();
     }
@@ -288,6 +317,15 @@ export class Ply_SoundManager extends Ply_Singleton {
 
         const source = this.fxSources[index]!;
         source.playOneShot(data.clip, data.volume * volumeScale);
+    }
+
+    /**
+     * Nhu playFxOneShot nhung bo qua khi trinh duyet chua cho phat tieng.
+     * Dung cho sound tu chay theo animation truoc lan cham dau: neu khong, engine don lai
+     * va phat tat ca cung luc o lan cham dau.
+     */
+    public playFxIfUnlocked(fxType: FxType, volumeScale: number = 1): void {
+        if (this.unlocked) this.playFxOneShot(fxType, volumeScale);
     }
 
     /**
@@ -575,11 +613,25 @@ export class Ply_SoundManager extends Ply_Singleton {
     }
 
     /**
+     * Phat mot clip o am luong 0 de biet luc trinh duyet cho phat tieng (xem `unlocked`).
+     * Bi chan thi engine tu cho toi lan cham dau.
+     */
+    private listenForUnlock(): void {
+        const data = Object.values(FX_FIELDS).map(field => this.fxAudio[field]).find(d => d.clip);
+        if (!data) return;
+        const probe = this.createAudioSource('UnlockProbe');
+        probe.volume = 0;
+        probe.clip = data.clip;
+        probe.play();
+    }
+
+    /**
      * Tao mot AudioSource component moi tren node con.
      */
     private createAudioSource(name: string): AudioSource {
         const audioNode = new Node(name);
         audioNode.setParent(this.node);
+        audioNode.once(AudioSource.EventType.STARTED, () => this.unlocked = true);
         return audioNode.addComponent(AudioSource);
     }
 

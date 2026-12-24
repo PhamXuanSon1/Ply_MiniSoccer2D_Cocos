@@ -1,4 +1,5 @@
 import { _decorator, Component, Node, Tween, tween, UIOpacity, Vec3 } from 'cc';
+import { FxType, Ply_SoundManager } from '../ScriptTemplate/Ply_SoundManager';
 const { ccclass, property } = _decorator;
 
 /**
@@ -45,15 +46,32 @@ export class OrderHook extends Component {
         this.silhouetteHome.set(this.silhouette!.position);
     }
 
-    play(onImpact: () => void) {
+    /** Giấu thẻ phía trên màn hình, chờ play(). */
+    prepare() {
         const { body, silhouette, slots, text, cook, goat } = this;
+        const s = this.cardScale;
+        body!.setPosition(0, 1300);
+        body!.setScale(s, s, 1);
+        body!.angle = -9;
+        text!.active = true;
+        cook!.setScale(0, 0, 1);
+        const fade = goat!.getComponent(UIOpacity) ?? goat!.addComponent(UIOpacity);
+        fade.opacity = 0;
+        goat!.setScale(3, 3, 1);
+        goat!.angle = 10;
+        silhouette!.setPosition(this.silhouetteHome.x, this.silhouetteY);
+        silhouette!.setScale(0, 0, 1);
+        slots!.setScale(0, 0, 1);
+    }
+
+    play(onImpact: () => void) {
+        this.prepare();
+        const { body, silhouette, cook, goat } = this;
         const s = this.cardScale, y = this.cardOffsetY;
         const one = () => new Vec3(1, 1, 1);
 
         // 1. Thẻ rơi từ trên xuống, đung đưa rồi đứng yên
-        body!.setPosition(0, 1300);
-        body!.setScale(s, s, 1);
-        body!.angle = -9;
+        Ply_SoundManager.Ins?.playFxIfUnlocked(FxType.CardWhoosh);
         tween(body!).to(0.4, { position: new Vec3(0, y, 0) }, { easing: 'backOut' }).start();
         tween(body!)
             .to(0.28, { angle: 6 }, { easing: 'sineInOut' })
@@ -62,25 +80,21 @@ export class OrderHook extends Component {
             .start();
 
         // 2. COOK THE bật ra
-        text!.active = true;
-        cook!.setScale(0, 0, 1);
         const cookPos = cook!.position.clone();
         tween(cook!)
             .delay(0.36)
+            .call(() => Ply_SoundManager.Ins?.playFxIfUnlocked(FxType.TextPop))
             .to(0.14, { scale: new Vec3(1.2, 1.2, 1) }, { easing: 'quadOut' })
             .to(0.1, { scale: one() })
             .start();
 
         // 3. GOAT! từ to đập xuống
-        const fade = goat!.getComponent(UIOpacity) ?? goat!.addComponent(UIOpacity);
-        fade.opacity = 0;
-        goat!.setScale(3, 3, 1);
-        goat!.angle = 10;
-        tween(fade).delay(0.62).to(0.08, { opacity: 255 }).start();
+        tween(goat!.getComponent(UIOpacity)!).delay(0.62).to(0.08, { opacity: 255 }).start();
         tween(goat!)
             .delay(0.62)
             .to(0.14, { scale: new Vec3(0.9, 0.9, 1), angle: 0 }, { easing: 'quadIn' })
             .call(() => {
+                Ply_SoundManager.Ins?.playFxIfUnlocked(FxType.GoatSlam);
                 this.jolt(s, y);
                 tween(cook!)
                     .to(0.08, { position: new Vec3(cookPos.x, cookPos.y + 16, 0) }, { easing: 'quadOut' })
@@ -95,15 +109,12 @@ export class OrderHook extends Component {
             .start();
 
         // 4. Bóng cầu thủ chiếm cả phần dưới thẻ; các ô trống chờ tới end()
-        silhouette!.setPosition(this.silhouetteHome.x, this.silhouetteY);
-        silhouette!.setScale(0, 0, 1);
         const k = this.silhouetteScale;
         tween(silhouette!).delay(0.84).to(0.3, { scale: new Vec3(k, k, 1) }, { easing: 'backOut' }).start();
-        slots!.setScale(0, 0, 1);
     }
 
-    /** Chữ thu lại, thẻ về vị trí chơi. */
-    end() {
+    /** Chữ thu lại, thẻ về vị trí chơi. Xong khi các ô trống đã hiện hết. */
+    end(): Promise<void> {
         const { body, silhouette, slots, text, cook, goat } = this;
         const fade = goat!.getComponent(UIOpacity);
         for (const target of [body, silhouette, slots, cook, goat, fade]) if (target) Tween.stopAllByTarget(target);
@@ -115,9 +126,20 @@ export class OrderHook extends Component {
             .to(0.18, { scale: zero }, { easing: 'backIn' })
             .call(() => text!.active = false)
             .start();
-        tween(body!).delay(0.12).to(0.36, { position: new Vec3(), scale: one, angle: 0 }, { easing: 'backOut' }).start();
+        tween(body!)
+            .delay(0.12)
+            .call(() => Ply_SoundManager.Ins?.playFxIfUnlocked(FxType.CardWhoosh))
+            .to(0.36, { position: new Vec3(), scale: one, angle: 0 }, { easing: 'backOut' })
+            .start();
         tween(silhouette!).delay(0.12).to(0.32, { position: this.silhouetteHome.clone(), scale: one }, { easing: 'quadOut' }).start();
-        tween(slots!).delay(0.44).to(0.22, { scale: one }, { easing: 'backOut' }).start();
+        return new Promise(resolve => {
+            tween(slots!)
+                .delay(0.44)
+                .call(() => Ply_SoundManager.Ins?.playFxIfUnlocked(FxType.TextPop))
+                .to(0.22, { scale: one }, { easing: 'backOut' })
+                .call(() => resolve())
+                .start();
+        });
     }
 
     /** Thẻ nén xuống rồi rung khi GOAT! đập vào. */

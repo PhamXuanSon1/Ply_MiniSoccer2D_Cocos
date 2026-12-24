@@ -1,7 +1,7 @@
 import { _decorator, Component, Node, Sprite, SpriteFrame, Tween, tween, UIOpacity, UITransform, Vec3 } from 'cc';
 const { ccclass, property } = _decorator;
 
-/** Nồi nước dùng: nước sôi, khói, nước bắn. Gốc node = giữa đáy nồi. */
+/** Nồi nước dùng: lặng cho tới startBoil(), sau đó nước sôi + khói (prefab SmokeFX trong nồi). Gốc node = giữa đáy nồi. */
 @ccclass('PotView')
 export class PotView extends Component {
 
@@ -17,17 +17,17 @@ export class PotView extends Component {
     @property({ type: Sprite, tooltip: 'Nửa dưới mặt nước, che chân nhân vật' })
     soupFront: Sprite | null = null;
 
+    @property({ type: SpriteFrame, tooltip: 'Mặt nước lặng, dùng khi nồi chưa sôi' })
+    calmFrame: SpriteFrame | null = null;
+
+    @property({ type: Node, tooltip: 'Khói bốc liên tục khi nồi sôi (SmokeFX)' })
+    smoke: Node | null = null;
+
     @property([SpriteFrame])
     soupFrames: SpriteFrame[] = [];
 
     @property([SpriteFrame])
     soupFrontFrames: SpriteFrame[] = [];
-
-    @property(Sprite)
-    steam: Sprite | null = null;
-
-    @property([SpriteFrame])
-    steamFrames: SpriteFrame[] = [];
 
     @property({ type: Node, tooltip: 'Lớp vẽ giọt nước và cụm khói, nằm trên cùng của nồi' })
     fxLayer: Node | null = null;
@@ -41,6 +41,7 @@ export class PotView extends Component {
     @property({ min: 1, tooltip: 'Số frame nước sôi mỗi giây' })
     boilFps = 6;
 
+    private boiling = false;
     private time = 0;
     private frame = -1;
     /** Còn bao lâu sôi mạnh. */
@@ -48,7 +49,21 @@ export class PotView extends Component {
     private readonly pool: Node[] = [];
     private readonly baseScale = new Vec3(1, 1, 1);
 
+    onLoad() {
+        if (this.smoke) this.smoke.active = false;
+        if (this.soupFront) this.soupFront.node.active = false;
+        if (this.soup && this.calmFrame) this.soup.spriteFrame = this.calmFrame;
+    }
+
+    /** Bắt đầu sôi và bốc khói. */
+    startBoil() {
+        this.boiling = true;
+        if (this.smoke) this.smoke.active = true;
+        if (this.soupFront) this.soupFront.node.active = true;
+    }
+
     update(dt: number) {
+        if (!this.boiling) return;
         this.boost = Math.max(0, this.boost - dt);
         this.time += dt * this.boilFps * (this.boost > 0 ? 2.5 : 1);
         const f = Math.floor(this.time);
@@ -57,7 +72,6 @@ export class PotView extends Component {
         const pick = (frames: SpriteFrame[], i: number) => frames[i % frames.length];
         if (this.soup && this.soupFrames.length) this.soup.spriteFrame = pick(this.soupFrames, f);
         if (this.soupFront && this.soupFrontFrames.length) this.soupFront.spriteFrame = pick(this.soupFrontFrames, f);
-        if (this.steam && this.steamFrames.length) this.steam.spriteFrame = pick(this.steamFrames, Math.floor(f / 2));
     }
 
     /** KitchenLayout đặt scale gốc để hiệu ứng rung không làm lệch. */
@@ -70,6 +84,14 @@ export class PotView extends Component {
     /** Nước bắn + khói + nồi nảy. power 1 = thả item, 2 = nhân vật nhảy lên. */
     splash(power = 1) {
         this.boost = Math.max(this.boost, 0.5 * power);
+        this.nudge();
+        const drops = Math.round(10 * power);
+        for (let i = 0; i < drops; i++) this.spawnDrop(power);
+        for (let i = 0; i < 4 + power * 2; i++) this.spawnPuff(i * 0.04);
+    }
+
+    /** Nồi nảy nhẹ. */
+    nudge() {
         const s = this.baseScale;
         Tween.stopAllByTarget(this.node);
         this.node.setScale(s);
@@ -78,10 +100,6 @@ export class PotView extends Component {
             .to(0.1, { scale: new Vec3(s.x * 0.97, s.y * 1.04, 1) })
             .to(0.12, { scale: s.clone() })
             .start();
-
-        const drops = Math.round(10 * power);
-        for (let i = 0; i < drops; i++) this.spawnDrop(power);
-        for (let i = 0; i < 4 + power * 2; i++) this.spawnPuff(i * 0.04);
     }
 
     private rand(a: number, b: number) {

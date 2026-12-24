@@ -1,7 +1,7 @@
 import { _decorator, Component, Node, UITransform, Vec3 } from 'cc';
 const { ccclass, property } = _decorator;
 
-/** Tay hướng dẫn nhấp vào một node (item đúng, hoặc mặt bàn ở lượt cuối). Bám theo node nên xoay màn hình vẫn đúng. */
+/** Tay hướng dẫn nhấp vào một node (item đúng, hoặc tapPoint ở lượt cuối). Bám theo node nên xoay màn hình vẫn đúng. */
 @ccclass('KitchenHand')
 export class KitchenHand extends Component {
 

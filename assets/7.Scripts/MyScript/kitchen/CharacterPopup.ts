@@ -32,14 +32,15 @@ export class CharacterPopup extends Component {
     @property({ group: 'Timing' })
     winHold = 1.6;
 
-    /** Chọn sai: trồi lên một phần, lắc nhẹ rồi lặn xuống. */
-    playFail(frame: SpriteFrame, rise: number): Promise<void> {
+    /** Chọn sai: trồi lên một phần, lắc nhẹ rồi lặn xuống. onTop gọi lúc vừa trồi lên xong. */
+    playFail(frame: SpriteFrame, rise: number, onTop: () => void): Promise<void> {
         const n = this.show(frame);
         const top = this.waterY - this.height * (1 - rise);
         const swing = this.failHold / 4;
         return new Promise(resolve => {
             tween(n)
                 .to(this.riseTime, { position: new Vec3(0, top, 0) }, { easing: 'backOut' })
+                .call(onTop)
                 .to(swing, { angle: 3 }, { easing: 'sineInOut' })
                 .to(swing, { angle: -3 }, { easing: 'sineInOut' })
                 .to(swing, { angle: 3 }, { easing: 'sineInOut' })
