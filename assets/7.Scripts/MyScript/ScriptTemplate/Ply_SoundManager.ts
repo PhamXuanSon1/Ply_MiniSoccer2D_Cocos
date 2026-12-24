@@ -20,10 +20,12 @@ export enum FxType {
     ItemStolen = 10,
     ItemReceived = 11,
     KickBall = 12,
+    Boil = 13,
+    ItemDrop = 14,
 }
 Enum(FxType);
 
-const FX_TYPE_COUNT = 13;
+const FX_TYPE_COUNT = 15;
 
 /**
  * Cau hinh du lieu am thanh.
@@ -84,6 +86,12 @@ class FxAudio {
 
     @property({ type: SoundData, tooltip: 'Âm thanh khi bóng bắt đầu bay' })
     kickBall: SoundData = new SoundData();
+
+    @property({ type: SoundData, tooltip: 'boil.mp3 - Nước sôi trong nồi (phát lặp)' })
+    boil: SoundData = new SoundData();
+
+    @property({ type: SoundData, tooltip: 'item_drop.mp3 - Item rơi vào nồi' })
+    itemDrop: SoundData = new SoundData();
 }
 
 /** Ten truong trong FxAudio theo tung FxType. */
@@ -101,6 +109,8 @@ const FX_FIELDS: Record<FxType, keyof FxAudio> = {
     [FxType.ItemStolen]: 'itemStolen',
     [FxType.ItemReceived]: 'itemReceived',
     [FxType.KickBall]: 'kickBall',
+    [FxType.Boil]: 'boil',
+    [FxType.ItemDrop]: 'itemDrop',
 };
 
 /**
@@ -138,6 +148,9 @@ export class Ply_SoundManager extends Ply_Singleton {
     private systemPaused: boolean = false;
     private bgmWasPlaying: boolean = false;
     private systemListenersBound: boolean = false;
+
+    /** Cac FX dang lap (playLoopFx) de phat lai sau khi he thong tam dung am thanh. */
+    private readonly loopingFx = new Set<FxType>();
 
     /** Khong phat FX khi nguoi choi mute hoac he thong dang tam dung am thanh. */
     private get isBlocked(): boolean {
@@ -219,6 +232,7 @@ export class Ply_SoundManager extends Ply_Singleton {
         this.systemPaused = false;
         if (this.bgmWasPlaying && !this.isMute && this.bgm1) this.bgm1.play();
         this.bgmWasPlaying = false;
+        this.loopingFx.forEach(type => this.playLoopFx(type));
     }
 
     /**
@@ -440,6 +454,7 @@ export class Ply_SoundManager extends Ply_Singleton {
      * Phat am thanh hieu ung lặp lai (loop).
      */
     public playLoopFx(fxType: FxType) {
+        this.loopingFx.add(fxType);
         if (this.isBlocked) return;
 
         const data = this.getSoundData(fxType);
@@ -461,6 +476,7 @@ export class Ply_SoundManager extends Ply_Singleton {
      * Dung mot am thanh hieu ung cu the.
      */
     public stopFx(fxType: FxType) {
+        this.loopingFx.delete(fxType);
         const index = fxType as number;
         if (index >= 0 && index < this.fxSources.length && this.fxSources[index]) {
             this.fxSources[index]!.stop();
