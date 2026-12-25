@@ -29,16 +29,16 @@ export class TugLayout extends Component {
     contents: Node[] = [];
 
     @property({ tooltip: 'Màn ngang: thanh lực cách mép trên bao nhiêu. Màn dọc lấy đúng chỗ đặt trong scene' })
-    barLandscapeOffset = -105;
+    barLandscapeOffset = -125;
 
     @property({ tooltip: 'Màn ngang: scale của thanh lực. Màn dọc lấy đúng scale trong scene' })
-    barLandscapeScale = 1.15;
+    barLandscapeScale = 1.1;
 
-    @property({ tooltip: 'Khung thanh lực dài nhất / ngắn nhất. Màn dọc: scene căn ở bề ngang 1080, màn rộng hẹp khác đi thì chỉ khung dài ngắn theo' })
-    barTrackMax = 760;
+    @property({ tooltip: 'Thanh lực dài nhất / ngắn nhất (TugBar.trackWidth). Màn dọc: scene căn ở bề ngang 1080, màn rộng hẹp khác đi thì chỉ dây dài ngắn theo' })
+    barTrackMax = 855;
 
     @property
-    barTrackMin = 440;
+    barTrackMin = 535;
 
     @property({ tooltip: 'Màn rộng hơn 1080 thì sân phóng to theo, tối đa mấy lần so với scale của node Arena' })
     arenaMaxZoom = 1.58;
@@ -122,7 +122,7 @@ export class TugLayout extends Component {
         let scale = wide ? this.barLandscapeScale : this.barHomeScale;
         const ideal = wide ? this.barTrackMax : this.barHomeTrack + (w - 1080) / scale;
         const track = Math.min(this.barTrackMax, Math.max(this.barTrackMin, ideal));
-        // Màn hẹp tới mức khung không ngắn thêm được nữa thì mới thu cả thanh
+        // Màn hẹp tới mức dây không ngắn thêm được nữa thì mới thu cả thanh
         if (!wide && ideal < track) scale *= w / (w + (track - ideal) * scale);
         bar.trackWidth = track;
         bar.node.setScale(scale, scale, 1);

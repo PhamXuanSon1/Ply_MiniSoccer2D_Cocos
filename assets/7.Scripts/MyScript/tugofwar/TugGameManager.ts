@@ -104,7 +104,8 @@ export class TugGameManager extends Component {
             const rival = -this.user as TugSide;
             if (this.arena!.rivalPull(dt, rival, sim.clock > this.secondCardAt ? 0.22 : 0.42)) this.bar!.punch(rival === TugSide.Ronaldo);
             this.arena!.tick(dt, sim.pos * this.user);
-            this.bar!.set(0.5 - sim.pos * this.user * 0.5, dt);
+            this.bar!.set(sim.pos * this.user, dt);
+            this.bar!.wear(sim.clock / this.decideAt);
             this.checkProgress(sim);
             return;
         }
@@ -145,7 +146,7 @@ export class TugGameManager extends Component {
     private dropBar() {
         const n = this.bar!.node, home = n.position.clone();
         n.active = true;
-        this.bar!.set(0.5, 1);
+        this.bar!.set(0, 1);
         n.setPosition(home.x, home.y + 700);
         tween(n).delay(0.05).to(0.35, { position: home }, { easing: 'backOut' }).start();
     }
@@ -219,6 +220,7 @@ export class TugGameManager extends Component {
         this.tapText!.node.active = false;
         this.helpers!.stop();
         this.layout!.center();
+        this.bar!.finish((win ? this.user : -this.user) as TugSide);
         if (win) AppLovinAnalytics.challengeSolved();
         else AppLovinAnalytics.challengeFailed();
 
