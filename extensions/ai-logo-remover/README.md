@@ -10,6 +10,14 @@ Mở: menu **Extension → AI Logo Remover**.
 
 Chọn nhiều ảnh thì có thêm nút xoá logo Gemini hàng loạt.
 
+## Bản web
+
+`ai-logo-remover.html` là bản chạy trong trình duyệt, không cần Cocos. Gửi riêng file này cho người khác cũng dùng được: mở bằng Chrome hoặc Edge, thả ảnh vào, xoá rồi tải về.
+
+- Xoá logo Gemini chạy được ngay, không cần mạng.
+- Cọ tô cần model LaMa ở lần đầu: bấm **Tải model** (208 MB), hoặc **Chọn file có sẵn trên máy** rồi trỏ tới `models/lama_fp32.onnx`. Trình duyệt giữ lại cho lần sau.
+- Có card đồ hoạ hỗ trợ WebGPU thì mỗi lần vẽ bù mất vài giây, không có thì chạy bằng CPU, khoảng 15 đến 30 giây.
+
 ## Máy mới clone project
 
 Model LaMa nặng 208 MB nên không nằm trong git. Cần Node 18+, chạy một lần:
