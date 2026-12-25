@@ -32,10 +32,11 @@ export enum FxType {
     TapPull2 = 22,
     TapPull3 = 23,
     TapHeavy = 24,
+    Injury = 25,
 }
 Enum(FxType);
 
-const FX_TYPE_COUNT = 25;
+const FX_TYPE_COUNT = 26;
 
 /**
  * Cau hinh du lieu am thanh.
@@ -132,6 +133,9 @@ class FxAudio {
 
     @property({ type: SoundData, tooltip: 'tap_heavy.mp3 - Tiếng nặng thêm vào ở nửa sau trận' })
     tapHeavy: SoundData = new SoundData();
+
+    @property({ type: SoundData, tooltip: 'injury.mp3 - Neymar ngã chấn thương, phát ngay trước tiếng khóc' })
+    injury: SoundData = new SoundData();
 }
 
 /** Ten truong trong FxAudio theo tung FxType. */
@@ -161,6 +165,7 @@ const FX_FIELDS: Record<FxType, keyof FxAudio> = {
     [FxType.TapPull2]: 'tapPull2',
     [FxType.TapPull3]: 'tapPull3',
     [FxType.TapHeavy]: 'tapHeavy',
+    [FxType.Injury]: 'injury',
 };
 
 /**

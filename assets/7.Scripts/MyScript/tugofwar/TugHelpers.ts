@@ -58,6 +58,9 @@ export class TugHelpers extends Component {
     @property({ tooltip: 'Tác dụng kéo dài (giây)' })
     effectTime = 3;
 
+    @property({ min: 0, tooltip: 'Neymar: tiếng chấn thương xong bao lâu thì khóc (giây)' })
+    cryDelay = 0.4;
+
     /** Nửa chiều rộng nhìn thấy, theo toạ độ sân. TugLayout cập nhật. */
     halfWidth = 660;
 
@@ -180,7 +183,8 @@ export class TugHelpers extends Component {
                 n.angle = 0;
                 sim.applyBoost(-this.neymarDrop, this.effectTime, -0.05);
                 this.say('OUCH!!!');
-                Ply_SoundManager.Ins?.playFx(FxType.Cry);
+                Ply_SoundManager.Ins?.playFxOneShot(FxType.Injury);
+                this.scheduleOnce(() => Ply_SoundManager.Ins?.playFx(FxType.Cry), this.cryDelay);
                 this.rollAround(roll, rollHome.x, rollHome.y, user, edge);
             })
             .start();
