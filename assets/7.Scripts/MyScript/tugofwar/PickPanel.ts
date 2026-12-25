@@ -98,12 +98,12 @@ export class PickPanel extends Component {
     }
 
     private pulse(n: Node, i: number) {
-        tween(n).delay(i * 0.2)
-            .then(tween(n)
-                .to(0.45, { scale: this.scaled(this.scales[i], 1.04) }, { easing: 'sineInOut' })
-                .to(0.45, { scale: this.scales[i] }, { easing: 'sineInOut' })
-                .union().repeatForever())
-            .start();
+        // Không nối bằng then(): Cocos nhảy thẳng tới cuối khi trong chuỗi có tween lặp vô hạn
+        const beat = () => tween(n)
+            .to(0.45, { scale: this.scaled(this.scales[i], 1.04) }, { easing: 'sineInOut' })
+            .to(0.45, { scale: this.scales[i] }, { easing: 'sineInOut' })
+            .union().repeatForever().start();
+        tween(n).delay(i * 0.2).call(beat).start();
     }
 
     private scaled(base: Vec3, k: number): Vec3 {

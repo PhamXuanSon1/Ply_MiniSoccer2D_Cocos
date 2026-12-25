@@ -44,12 +44,11 @@ export class TugEndcard extends Component {
         const full = n.scale.clone();
         Tween.stopAllByTarget(n);
         n.setScale(0, 0, 1);
-        tween(n).delay(0.35)
-            .to(0.35, { scale: full }, { easing: 'backOut' })
-            .then(tween(n)
-                .to(0.45, { scale: new Vec3(full.x * 1.08, full.y * 1.08, full.z) }, { easing: 'sineInOut' })
-                .to(0.45, { scale: full }, { easing: 'sineInOut' })
-                .union().repeatForever())
-            .start();
+        // Không nối bằng then(): Cocos nhảy thẳng tới cuối khi trong chuỗi có tween lặp vô hạn
+        const beat = () => tween(n)
+            .to(0.45, { scale: new Vec3(full.x * 1.08, full.y * 1.08, full.z) }, { easing: 'sineInOut' })
+            .to(0.45, { scale: full }, { easing: 'sineInOut' })
+            .union().repeatForever().start();
+        tween(n).delay(0.35).to(0.35, { scale: full }, { easing: 'backOut' }).call(beat).start();
     }
 }
