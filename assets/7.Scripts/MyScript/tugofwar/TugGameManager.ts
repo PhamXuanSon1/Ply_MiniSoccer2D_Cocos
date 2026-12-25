@@ -1,4 +1,4 @@
-import { _decorator, Component, Label, Node, Tween, tween, Vec3 } from 'cc';
+import { _decorator, Component, Enum, Label, Node, Tween, tween, Vec3 } from 'cc';
 import { IntroLogo } from '../../Intro/IntroLogo';
 import { World } from '../../Manager/World';
 import { AppLovinAnalytics } from '../../Tool/AppLovinAnalytics';
@@ -15,10 +15,19 @@ import { TugSide, TugState } from './TugTypes';
 import { VsScreen } from './VsScreen';
 const { ccclass, property } = _decorator;
 
+/** Lúc nào thì chạm đâu cũng ra store. */
+export enum StoreMode {
+    /** Chơi hết trận, hiện endcard. */
+    HetTran,
+    /** Hiện thẻ trợ giúp lần 2: không chọn được thẻ nữa. */
+    TroGiupLan2,
+}
+Enum(StoreMode);
+
 const TAP_SOUNDS = [FxType.TapPull1, FxType.TapPull2, FxType.TapPull3];
 
 /**
- * GOAT Tug of War: chọn nhân vật -> màn VS -> tap kéo co -> 2 lượt thẻ trợ giúp -> đua sát nút -> endcard.
+ * GOAT Tug of War: chọn nhân vật -> màn VS -> tap kéo co -> 2 lượt thẻ trợ giúp -> đua sát nút -> endcard (hoặc dừng ở lượt thẻ 2, xem StoreMode).
  * TugSim tính lực, TugArena / TugBar chỉ hiển thị.
  */
 @ccclass('TugGameManager')
@@ -71,6 +80,12 @@ export class TugGameManager extends Component {
 
     @property({ group: 'Balance', tooltip: 'Đoạn cuối phải tap mấy lần / giây mới thắng (thẻ trợ giúp làm lệch một chút)' })
     tapsToWin = 3.2;
+
+    @property({ type: StoreMode, group: 'Store', tooltip: 'HetTran: chơi hết trận, hiện endcard rồi chạm đâu cũng ra store.\nTroGiupLan2: thẻ trợ giúp hiện lần 2 thì chạm đâu cũng ra store, không chọn thẻ được nữa' })
+    storeMode = StoreMode.HetTran;
+
+    @property({ group: 'Store', min: 0, tooltip: 'TroGiupLan2: thẻ hiện bao lâu (giây) thì mới nhận chạm, để người đang tap dồn dập không bị nhảy ra store ngoài ý muốn' })
+    storeTapDelay = 0.6;
 
     private state = TugState.Intro;
     private user = TugSide.Ronaldo;
@@ -206,6 +221,10 @@ export class TugGameManager extends Component {
         this.state = TugState.PickingCard;
         this.cardsShown++;
         this.tapText!.node.active = false;
+        if (this.cardsShown === 2 && this.storeMode === StoreMode.TroGiupLan2) {
+            this.endAtHelp();
+            return;
+        }
         const type = await this.cardPanel!.open();
         if (!this.isValid) return;
         this.cardPanel!.remove(type);
@@ -214,6 +233,13 @@ export class TugGameManager extends Component {
         this.helpers!.play(type, this.user, this.sim!);
         this.tapText!.node.active = true;
         this.state = TugState.Pulling;
+    }
+
+    /** Trận dừng ở màn thẻ lần 2: đây là màn cuối, chạm đâu cũng ra store. */
+    private endAtHelp() {
+        AppLovinAnalytics.challenge50();
+        this.cardPanel!.openAsButton(() => World.ins?.ui?.onEndGameTap(), this.storeTapDelay);
+        AppLovinAnalytics.endcardShown();
     }
 
     private async finish(win: boolean) {

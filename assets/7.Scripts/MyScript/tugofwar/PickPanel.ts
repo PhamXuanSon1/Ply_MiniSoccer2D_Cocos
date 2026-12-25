@@ -63,6 +63,19 @@ export class PickPanel extends Component {
         });
     }
 
+    /**
+     * Hiện panel nhưng không chọn được hình nào: chạm đâu trong panel cũng gọi onTap, panel không tự đóng.
+     * Trong `delay` giây đầu bỏ qua chạm, vì người chơi có thể còn đang tap dồn dập.
+     */
+    openAsButton(onTap: () => void, delay: number) {
+        const left = this.show();
+        this.scheduleOnce(() => {
+            this.hand?.tour(left);
+            // Bắt ở pha capture: nhận được chạm trước cả thẻ lẫn nền tối
+            this.node.on(Node.EventType.TOUCH_START, onTap, this, true);
+        }, delay);
+    }
+
     /** Bật panel với các hình còn lại, trả về các hình đó. */
     private show(): Node[] {
         this.node.active = true;
