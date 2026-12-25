@@ -208,6 +208,7 @@ export class TugGameManager extends Component {
         this.tapText!.node.active = false;
         const type = await this.cardPanel!.open();
         if (!this.isValid) return;
+        this.cardPanel!.remove(type);
         if (this.cardsShown === 1) AppLovinAnalytics.challenge25();
         else AppLovinAnalytics.challenge50();
         this.helpers!.play(type, this.user, this.sim!);

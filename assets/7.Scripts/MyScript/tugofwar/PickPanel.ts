@@ -19,11 +19,19 @@ export class PickPanel extends Component {
     @property({ tooltip: 'Bật: chọn xong thì panel tự diễn và đóng. Tắt: báo kết quả ngay, nơi gọi tự chuyển cảnh rồi gọi close()' })
     autoClose = true;
 
+    @property({ min: 1, tooltip: 'Lượt sau thiếu hình: các hình còn lại cách nhau gấp mấy lần lúc đủ hình' })
+    fewerGap = 1.4;
+
+    @property({ tooltip: 'Các hình nhún nhẹ trong lúc chờ chọn' })
+    bounce = true;
+
     private resolvePick: ((index: number) => void) | null = null;
     /** Vị trí, scale đã căn trong scene. */
     private homes: Vec3[] = [];
     private scales: Vec3[] = [];
     private readonly titleScale = new Vec3(1, 1, 1);
+    /** Các hình không hiện nữa (đã chọn ở lượt trước). */
+    private readonly removed = new Set<number>();
 
     onLoad() {
         if (this.title) this.titleScale.set(this.title.scale);
@@ -39,30 +47,46 @@ export class PickPanel extends Component {
         this.node.active = false;
     }
 
+    /** Từ lần mở sau, hình này không hiện nữa, các hình còn lại dồn vào giữa. */
+    remove(index: number) {
+        this.removed.add(index);
+    }
+
     /** Hiện panel, xong khi người chơi đã chọn (và panel đã đóng nếu autoClose). Trả về thứ tự hình được chọn. */
     open(): Promise<number> {
+        const left = this.show();
+        return new Promise(resolve => {
+            this.scheduleOnce(() => {
+                this.resolvePick = resolve;
+                this.hand?.tour(left);
+            }, 0.35);
+        });
+    }
+
+    /** Bật panel với các hình còn lại, trả về các hình đó. */
+    private show(): Node[] {
         this.node.active = true;
         const op = this.opacity(this.node);
         Tween.stopAllByTarget(op);
         op.opacity = 0;
         tween(op).to(0.2, { opacity: 255 }).start();
         this.popTitle();
+        const left = this.options.filter((_, i) => !this.removed.has(i));
         this.options.forEach((n, i) => {
             Tween.stopAllByTarget(n);
+            const order = left.indexOf(n);
+            n.active = order >= 0;
+            if (order < 0) return;
+            const home = this.spot(i, order, left.length);
             this.opacity(n).opacity = 255;
-            n.setPosition(this.homes[i].x, this.homes[i].y - 300);
+            n.setPosition(home.x, home.y - 300);
             n.setScale(this.scaled(this.scales[i], 0.5));
-            tween(n).delay(0.08 * i)
-                .to(0.32, { position: this.homes[i], scale: this.scales[i] }, { easing: 'backOut' })
-                .call(() => this.pulse(n, i))
+            tween(n).delay(0.08 * order)
+                .to(0.32, { position: home, scale: this.scales[i] }, { easing: 'backOut' })
+                .call(() => { if (this.bounce) this.pulse(n, i); })
                 .start();
         });
-        return new Promise(resolve => {
-            this.scheduleOnce(() => {
-                this.resolvePick = resolve;
-                this.hand?.tour(this.options);
-            }, 0.35);
-        });
+        return left;
     }
 
     private pick(index: number) {
@@ -87,6 +111,14 @@ export class PickPanel extends Component {
                 resolve(index);
             })
             .start();
+    }
+
+    /** Đủ hình thì đúng chỗ căn trong scene. Thiếu thì dồn vào giữa, giãn ra theo fewerGap. */
+    private spot(i: number, order: number, count: number): Vec3 {
+        const { homes } = this, last = homes.length - 1;
+        if (count === homes.length || last < 1) return homes[i];
+        const middle = (homes[0].x + homes[last].x) / 2, gap = (homes[last].x - homes[0].x) / last * this.fewerGap;
+        return new Vec3(middle + (order - (count - 1) / 2) * gap, homes[i].y, homes[i].z);
     }
 
     private popTitle() {
