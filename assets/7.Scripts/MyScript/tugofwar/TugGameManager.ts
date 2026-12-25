@@ -1,0 +1,249 @@
+import { _decorator, Component, Label, Node, Tween, tween, Vec3 } from 'cc';
+import { IntroLogo } from '../../Intro/IntroLogo';
+import { World } from '../../Manager/World';
+import { AppLovinAnalytics } from '../../Tool/AppLovinAnalytics';
+import { gc } from '../../Tool/GameController';
+import { FxType, Ply_SoundManager } from '../ScriptTemplate/Ply_SoundManager';
+import { PickPanel } from './PickPanel';
+import { TugArena } from './TugArena';
+import { TugBar } from './TugBar';
+import { TugEndcard } from './TugEndcard';
+import { TugHelpers } from './TugHelpers';
+import { TugLayout } from './TugLayout';
+import { DEFAULT_TUG, TugSim } from './TugSim';
+import { TugSide, TugState } from './TugTypes';
+import { VsScreen } from './VsScreen';
+const { ccclass, property } = _decorator;
+
+const TAP_SOUNDS = [FxType.TapPull1, FxType.TapPull2, FxType.TapPull3];
+
+/**
+ * GOAT Tug of War: chọn nhân vật -> màn VS -> tap kéo co -> 2 lượt thẻ trợ giúp -> đua sát nút -> endcard.
+ * TugSim tính lực, TugArena / TugBar chỉ hiển thị.
+ */
+@ccclass('TugGameManager')
+export class TugGameManager extends Component {
+
+    @property({ type: IntroLogo, tooltip: 'Logo bay vào lúc mở game: xong thì mới hiện màn chọn nhân vật. Trống = hiện ngay' })
+    introLogo: IntroLogo | null = null;
+
+    @property(PickPanel)
+    choosePanel: PickPanel | null = null;
+
+    @property({ type: VsScreen, tooltip: 'Chuyển cảnh VS sau khi chọn nhân vật' })
+    vsScreen: VsScreen | null = null;
+
+    @property(PickPanel)
+    cardPanel: PickPanel | null = null;
+
+    @property(TugArena)
+    arena: TugArena | null = null;
+
+    @property(TugHelpers)
+    helpers: TugHelpers | null = null;
+
+    @property(TugLayout)
+    layout: TugLayout | null = null;
+
+    @property(TugBar)
+    bar: TugBar | null = null;
+
+    @property(TugEndcard)
+    endcard: TugEndcard | null = null;
+
+    @property({ type: Node, tooltip: 'Vùng nhận tap phủ kín màn hình' })
+    tapArea: Node | null = null;
+
+    @property({ type: Label, tooltip: 'TAP FAST! / PULL HARDER!' })
+    tapText: Label | null = null;
+
+    @property({ type: Node, tooltip: 'Pháo giấy lúc thắng' })
+    winFx: Node | null = null;
+
+    @property({ group: 'Balance', tooltip: 'Giây kéo co thì hiện thẻ lần 1' })
+    firstCardAt = 4;
+
+    @property({ group: 'Balance', tooltip: 'Giây kéo co thì hiện thẻ lần 2 (giữa trận)' })
+    secondCardAt = 9;
+
+    @property({ group: 'Balance', tooltip: 'Từ giây này bắt đầu phân thắng bại' })
+    decideAt = 15;
+
+    @property({ group: 'Balance', tooltip: 'Đoạn cuối phải tap mấy lần / giây mới thắng (thẻ trợ giúp làm lệch một chút)' })
+    tapsToWin = 3.2;
+
+    private state = TugState.Intro;
+    private user = TugSide.Ronaldo;
+    private sim: TugSim | null = null;
+    private cardsShown = 0;
+    private lastTap = 0;
+    private saidHarder = false;
+    private sentDecide = false;
+    private taps = 0;
+    private readonly tapTextScale = new Vec3(1, 1, 1);
+
+    onLoad() {
+        this.tapTextScale.set(this.tapText!.node.scale);
+        // Scene có thể được lưu lúc đang xem một cảnh bất kỳ (TugSceneEditor): luôn đưa về đầu game
+        for (const n of this.endcard!.node.children) n.active = false;
+        this.tapArea!.on(Node.EventType.TOUCH_START, this.onTap, this);
+        for (const n of [this.arena?.node, this.vsScreen?.node, this.choosePanel?.node, this.cardPanel?.node, this.bar?.node, this.tapText?.node, this.winFx]) if (n) n.active = false;
+    }
+
+    start() {
+        if (this.introLogo?.IsPending) this.introLogo.node.once('intro-logo-finished', this.choosePlayer, this);
+        else this.choosePlayer();
+    }
+
+    update(dt: number) {
+        dt = Math.min(dt, 0.05);
+        const sim = this.sim;
+        if (this.state === TugState.Ended) return;
+        if (this.state === TugState.Pulling && sim && !gc?.stopped) {
+            sim.step(dt);
+            const rival = -this.user as TugSide;
+            if (this.arena!.rivalPull(dt, rival, sim.clock > this.secondCardAt ? 0.22 : 0.42)) this.bar!.punch(rival === TugSide.Ronaldo);
+            this.arena!.tick(dt, sim.pos * this.user);
+            this.bar!.set(0.5 - sim.pos * this.user * 0.5, dt);
+            this.checkProgress(sim);
+            return;
+        }
+        // Đang chờ: hai bên vẫn gồng, dây đứng yên
+        if (this.state === TugState.Ready) this.arena!.tick(dt, 0);
+    }
+
+    // ------------------------------------------------------------ luồng
+
+    private async choosePlayer() {
+        if (!this.isValid) return;
+        this.state = TugState.Choosing;
+        const index = await this.choosePanel!.open();
+        if (!this.isValid) return;
+        AppLovinAnalytics.challengeStarted();
+        this.user = index === 0 ? TugSide.Ronaldo : TugSide.Messi;
+        this.sim = new TugSim({
+            ...DEFAULT_TUG,
+            lateStart: this.secondCardAt,
+            decideStart: this.decideAt,
+            winEffort: this.tapsToWin / DEFAULT_TUG.fullTapRate,
+        });
+        await this.vsScreen!.play(this.user, () => {
+            this.choosePanel!.close();
+            this.arena!.node.active = true;
+        }, () => {
+            // Từ đây hai bên bắt đầu gồng; màn VS còn che nên chưa tap được
+            this.state = TugState.Ready;
+            this.arena!.ronaldo!.pull(1.6);
+            this.arena!.messi!.pull(1.6);
+            this.dropBar();
+        });
+        if (!this.isValid) return;
+        this.showTapText('TAP FAST!');
+    }
+
+    /** Thanh lực rơi từ trên xuống đúng chỗ đã căn. */
+    private dropBar() {
+        const n = this.bar!.node, home = n.position.clone();
+        n.active = true;
+        this.bar!.set(0.5, 1);
+        n.setPosition(home.x, home.y + 700);
+        tween(n).delay(0.05).to(0.35, { position: home }, { easing: 'backOut' }).start();
+    }
+
+    private onTap() {
+        if (gc?.stopped) return;
+        this.lastTap = Date.now();
+        if (this.state === TugState.Ready) this.state = TugState.Pulling;
+        if (this.state !== TugState.Pulling) return;
+        this.sim!.tap();
+        this.arena!.userPull(this.user);
+        this.bar!.punch(this.user === TugSide.Ronaldo);
+        this.playTapSound();
+    }
+
+    /** Luân phiên 3 tiếng, to nhỏ khác nhau một chút để tap nhanh không bị đều như máy. Nửa sau trận thêm tiếng nặng. */
+    private playTapSound() {
+        const sound = Ply_SoundManager.Ins, n = this.taps++;
+        sound?.playFxOneShot(TAP_SOUNDS[n % TAP_SOUNDS.length], 0.75 + Math.random() * 0.25);
+        if (n % 3 === 0 && this.sim!.clock >= this.secondCardAt) sound?.playFxOneShot(FxType.TapHeavy, 0.8);
+    }
+
+    private showTapText(text: string) {
+        const label = this.tapText!, n = label.node, base = this.tapTextScale;
+        label.string = text;
+        n.active = true;
+        Tween.stopAllByTarget(n);
+        n.setScale(base);
+        tween(n)
+            .to(0.18, { scale: new Vec3(base.x * 1.1, base.y * 1.1, 1) }, { easing: 'sineInOut' })
+            .to(0.18, { scale: base }, { easing: 'sineInOut' })
+            .union().repeatForever().start();
+    }
+
+    private checkProgress(sim: TugSim) {
+        if (sim.result) {
+            this.finish(sim.result > 0);
+            return;
+        }
+        const next = this.cardsShown === 0 ? this.firstCardAt : this.secondCardAt;
+        if (this.cardsShown < 2 && sim.clock >= next) {
+            this.pickCard();
+            return;
+        }
+        if (!this.saidHarder && sim.clock >= this.secondCardAt + 1.5) {
+            this.saidHarder = true;
+            this.showTapText('PULL HARDER!');
+            Ply_SoundManager.Ins?.playFx(FxType.Huh);
+        }
+        if (!this.sentDecide && sim.deciding) {
+            this.sentDecide = true;
+            AppLovinAnalytics.challenge75();
+        }
+    }
+
+    private async pickCard() {
+        this.state = TugState.PickingCard;
+        this.cardsShown++;
+        this.tapText!.node.active = false;
+        const type = await this.cardPanel!.open();
+        if (!this.isValid) return;
+        if (this.cardsShown === 1) AppLovinAnalytics.challenge25();
+        else AppLovinAnalytics.challenge50();
+        this.helpers!.play(type, this.user, this.sim!);
+        this.tapText!.node.active = true;
+        this.state = TugState.Pulling;
+    }
+
+    private async finish(win: boolean) {
+        this.state = TugState.Ended;
+        this.tapText!.node.active = false;
+        this.helpers!.stop();
+        this.layout!.center();
+        if (win) AppLovinAnalytics.challengeSolved();
+        else AppLovinAnalytics.challengeFailed();
+
+        await this.arena!.finish((win ? -this.user : this.user) as TugSide);
+        if (win) {
+            if (this.winFx) this.winFx.active = true;
+            Ply_SoundManager.Ins?.playFx(FxType.Confetti);
+            Ply_SoundManager.Ins?.playFx(this.user === TugSide.Ronaldo ? FxType.Siuu : FxType.ManHappy);
+        }
+        await this.wait(1.3);
+        // Người chơi còn đang tap dồn dập: đợi ngừng tay để không bị nhảy ra store ngoài ý muốn
+        for (let i = 0; i < 6 && Date.now() - this.lastTap < 350; i++) await this.wait(0.2);
+        if (!this.isValid) return;
+
+        this.bar!.node.active = false;
+        this.arena!.node.active = false;
+        this.endcard!.prepare(this.user, win);
+        if (win) World.ins?.ui?.onWin(null);
+        else World.ins?.ui?.onLose();
+        AppLovinAnalytics.endcardShown();
+    }
+
+    // ------------------------------------------------------------ phụ trợ
+
+    private wait(seconds: number): Promise<void> {
+        return new Promise(resolve => this.scheduleOnce(() => resolve(), seconds));
+    }
+}
