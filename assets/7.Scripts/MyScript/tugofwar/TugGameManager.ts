@@ -1,4 +1,4 @@
-import { _decorator, Component, Enum, Label, Node, Tween, tween, Vec3 } from 'cc';
+import { _decorator, Color, Component, Enum, Label, Node, Tween, tween, UITransform, Vec3 } from 'cc';
 import { IntroLogo } from '../../Intro/IntroLogo';
 import { World } from '../../Manager/World';
 import { AppLovinAnalytics } from '../../Tool/AppLovinAnalytics';
@@ -23,6 +23,35 @@ export enum StoreMode {
     TroGiupLan2,
 }
 Enum(StoreMode);
+
+/** Một nấc của chữ giục tap. Càng về sau càng gấp. */
+@ccclass('TugTapStage')
+export class TugTapStage {
+    @property({ min: 0, tooltip: 'Từ giây kéo co thứ mấy (không tính lúc dừng chọn thẻ)' })
+    at = 0;
+
+    @property
+    text = '';
+
+    @property
+    color = new Color(255, 255, 255);
+
+    @property({ min: 0.05, tooltip: 'Mỗi nhịp phồng / xẹp dài bao lâu (giây)' })
+    beat = 0.18;
+
+    @property({ min: 0, tooltip: 'Phồng to thêm bao nhiêu. Chữ dài thì tự giảm để không chạm mép màn hình' })
+    swell = 0.1;
+
+    @property({ min: 0, tooltip: 'Lắc qua lại bao nhiêu độ' })
+    shake = 0;
+
+    static of(at: number, text: string, color: Color, beat: number, swell: number, shake: number) {
+        return Object.assign(new TugTapStage(), { at, text, color, beat, swell, shake });
+    }
+}
+
+/** Chữ rộng tối đa bao nhiêu, theo bề ngang thiết kế 1080. */
+const TAP_TEXT_MAX = 1050;
 
 const TAP_SOUNDS = [FxType.TapPull1, FxType.TapPull2, FxType.TapPull3];
 
@@ -63,8 +92,15 @@ export class TugGameManager extends Component {
     @property({ type: Node, tooltip: 'Vùng nhận tap phủ kín màn hình' })
     tapArea: Node | null = null;
 
-    @property({ type: Label, tooltip: 'TAP FAST! / PULL HARDER!' })
+    @property({ type: Label, tooltip: 'Chữ giục tap, nội dung lấy theo tapStages' })
     tapText: Label | null = null;
+
+    @property({ type: [TugTapStage], tooltip: 'Chữ giục tap đổi dần theo thời gian, xếp theo thứ tự giây tăng dần' })
+    tapStages: TugTapStage[] = [
+        TugTapStage.of(0, 'TAP FAST!', new Color(255, 255, 255), 0.18, 0.1, 0),
+        TugTapStage.of(4, 'TAP FASTER!', new Color(255, 222, 50), 0.13, 0.1, 0),
+        TugTapStage.of(7, 'TAP FASTEEEER!!!!!', new Color(255, 104, 48), 0.085, 0.08, 1.6),
+    ];
 
     @property({ type: Node, tooltip: 'Pháo giấy lúc thắng' })
     winFx: Node | null = null;
@@ -92,7 +128,7 @@ export class TugGameManager extends Component {
     private sim: TugSim | null = null;
     private cardsShown = 0;
     private lastTap = 0;
-    private saidHarder = false;
+    private tapStage = 0;
     private sentDecide = false;
     private taps = 0;
     private readonly tapTextScale = new Vec3(1, 1, 1);
@@ -154,7 +190,7 @@ export class TugGameManager extends Component {
             this.dropBar();
         });
         if (!this.isValid) return;
-        this.showTapText('TAP FAST!');
+        this.showTapStage(0);
     }
 
     /** Thanh lực rơi từ trên xuống đúng chỗ đã căn. */
@@ -184,16 +220,31 @@ export class TugGameManager extends Component {
         if (n % 3 === 0 && this.sim!.clock >= this.secondCardAt) sound?.playFxOneShot(FxType.TapHeavy, 0.8);
     }
 
-    private showTapText(text: string) {
+    /** Đổi sang nấc chữ mới: bật to lên rồi phập phồng theo nhịp của nấc đó. */
+    private showTapStage(index: number) {
+        const stage = this.tapStages[index];
+        if (!stage) return;
+        this.tapStage = index;
         const label = this.tapText!, n = label.node, base = this.tapTextScale;
-        label.string = text;
+        label.string = stage.text;
+        label.color = stage.color;
         n.active = true;
+        // Đo bề rộng ngay để chữ dài không tràn màn hình
+        label.updateRenderData(true);
+        const room = TAP_TEXT_MAX / Math.max(1, n.getComponent(UITransform)!.width * base.x);
+        const scaled = (k: number) => new Vec3(base.x * Math.min(k, room), base.y * Math.min(k, room), 1);
+        const { beat, swell, shake } = stage;
         Tween.stopAllByTarget(n);
-        n.setScale(base);
-        tween(n)
-            .to(0.18, { scale: new Vec3(base.x * 1.1, base.y * 1.1, 1) }, { easing: 'sineInOut' })
-            .to(0.18, { scale: base }, { easing: 'sineInOut' })
+        n.angle = 0;
+        // Không nối bằng then(): Cocos nhảy thẳng tới cuối khi trong chuỗi có tween lặp vô hạn
+        const beatForever = () => tween(n)
+            .to(beat, { scale: scaled(1 + swell), angle: shake }, { easing: 'sineInOut' })
+            .to(beat, { scale: scaled(1), angle: -shake }, { easing: 'sineInOut' })
             .union().repeatForever().start();
+        n.setScale(scaled(index ? 1.35 : 1));
+        if (index) tween(n).to(0.22, { scale: scaled(1) }, { easing: 'quadOut' }).call(beatForever).start();
+        else beatForever();
+        if (index > 0 && index === this.tapStages.length - 1) Ply_SoundManager.Ins?.playFx(FxType.Huh);
     }
 
     private checkProgress(sim: TugSim) {
@@ -206,11 +257,8 @@ export class TugGameManager extends Component {
             this.pickCard();
             return;
         }
-        if (!this.saidHarder && sim.clock >= this.secondCardAt + 1.5) {
-            this.saidHarder = true;
-            this.showTapText('PULL HARDER!');
-            Ply_SoundManager.Ins?.playFx(FxType.Huh);
-        }
+        const later = this.tapStages[this.tapStage + 1];
+        if (later && sim.clock >= later.at) this.showTapStage(this.tapStage + 1);
         if (!this.sentDecide && sim.deciding) {
             this.sentDecide = true;
             AppLovinAnalytics.challenge75();
