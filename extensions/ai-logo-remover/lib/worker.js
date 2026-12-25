@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const io = require('./image-io');
 const { inpaint, SIZE } = require('./inpaint');
+const { isGeminiLogo } = require('./logo-check');
 
 const MODEL = path.join(__dirname, '..', 'models', 'lama_fp32.onnx');
 let session = null;
@@ -32,8 +33,9 @@ const ops = {
     },
     gemini({ input, output }) {
         const { removeWatermarkFromImageDataSync } = require('../vendor/gemini-watermark-remover/core.js');
-        const { imageData, meta } = removeWatermarkFromImageDataSync(io.read(input));
-        if (!meta.applied) return { applied: false, reason: meta.skipReason };
+        const img = io.read(input);
+        const { imageData, meta } = removeWatermarkFromImageDataSync(img);
+        if (!isGeminiLogo(img, meta)) return { applied: false, reason: meta.skipReason || 'not-gemini-logo' };
         io.write(output, imageData);
         return { applied: true, position: meta.position };
     },

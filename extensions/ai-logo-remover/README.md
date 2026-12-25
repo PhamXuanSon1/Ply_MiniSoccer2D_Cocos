@@ -22,6 +22,7 @@ Phần Gemini không cần model này.
 
 - Không gỡ dấu ẩn (SynthID) và giữ nguyên metadata nguồn gốc (C2PA, EXIF, XMP) của ảnh gốc.
 - Chỉ dùng với ảnh bạn có quyền chỉnh sửa.
+- **Xoá logo Gemini** chỉ nhận logo ở đúng vị trí chuẩn, trên vùng ảnh đục. Ảnh đã cắt hoặc thu phóng nhiều có thể không nhận ra, khi đó hãy dùng cọ.
 - Cọ chỉ vẽ lại màu, không đổi độ trong suốt.
 
 ## Nguồn

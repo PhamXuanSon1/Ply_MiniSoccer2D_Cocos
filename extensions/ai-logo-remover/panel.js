@@ -67,8 +67,8 @@ exports.$.root = '.alr';
 exports.ready = function () {
     const $ = this.$;
     const ctx = $.mask.getContext('2d');
-    /** source: ảnh gốc trên đĩa; steps: các bước đã làm, steps[0] là ảnh gốc. */
-    const st = { source: '', steps: [], files: [], painted: false, busy: false };
+    /** source: ảnh gốc trên đĩa; steps: các bước đã làm, steps[0] là ảnh gốc; gemini: bước đã xoá logo Gemini. */
+    const st = { source: '', steps: [], gemini: '', files: [], painted: false, busy: false };
 
     const say = (text, kind = '') => { $.msg.textContent = text; $.msg.className = kind; };
     const current = () => st.steps[st.steps.length - 1];
@@ -141,9 +141,11 @@ exports.ready = function () {
     });
 
     $.gemini.addEventListener('confirm', () => job('Đang dò logo Gemini…', async () => {
+        if (st.steps.includes(st.gemini)) return say('Ảnh này đã xoá logo Gemini rồi. Nếu còn vết mờ, hãy tô lên rồi bấm "Xoá vùng đã tô".');
         const r = await call('clean-gemini', current());
         if (!r.applied) return say('Không tìm thấy logo Gemini. Hãy tô lên logo rồi bấm "Xoá vùng đã tô".', 'err');
         await push(r.file);
+        st.gemini = r.file;
         say('Đã xoá logo Gemini. Kiểm tra rồi bấm lưu.', 'ok');
     }));
 
