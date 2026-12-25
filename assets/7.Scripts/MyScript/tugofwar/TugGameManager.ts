@@ -310,6 +310,8 @@ export class TugGameManager extends Component {
         for (let i = 0; i < 6 && Date.now() - this.lastTap < 350; i++) await this.wait(0.2);
         if (!this.isValid) return;
 
+        // Vùng tap phủ kín màn hình: còn bật thì nuốt hết chạm, endcard không ra store được
+        this.tapArea!.active = false;
         this.bar!.node.active = false;
         this.arena!.node.active = false;
         this.endcard!.prepare(this.user, win);
