@@ -27,10 +27,15 @@ export enum FxType {
     TextPop = 17,
     GoatSlam = 18,
     ManHappy = 19,
+    SpeakerMusic = 20,
+    TapPull1 = 21,
+    TapPull2 = 22,
+    TapPull3 = 23,
+    TapHeavy = 24,
 }
 Enum(FxType);
 
-const FX_TYPE_COUNT = 20;
+const FX_TYPE_COUNT = 25;
 
 /**
  * Cau hinh du lieu am thanh.
@@ -112,6 +117,21 @@ class FxAudio {
 
     @property({ type: SoundData, tooltip: 'man_happy.mp3 - Nhân vật reo khi thắng' })
     manHappy: SoundData = new SoundData();
+
+    @property({ type: SoundData, tooltip: 'speaker_music.mp3 - Nhạc từ loa của Yamal (phát lặp)' })
+    speakerMusic: SoundData = new SoundData();
+
+    @property({ type: SoundData, tooltip: 'tap_pull_1.mp3 - Kéo dây mỗi cú tap (3 tiếng luân phiên)' })
+    tapPull1: SoundData = new SoundData();
+
+    @property({ type: SoundData, tooltip: 'tap_pull_2.mp3 - Kéo dây mỗi cú tap (3 tiếng luân phiên)' })
+    tapPull2: SoundData = new SoundData();
+
+    @property({ type: SoundData, tooltip: 'tap_pull_3.mp3 - Kéo dây mỗi cú tap (3 tiếng luân phiên)' })
+    tapPull3: SoundData = new SoundData();
+
+    @property({ type: SoundData, tooltip: 'tap_heavy.mp3 - Tiếng nặng thêm vào ở nửa sau trận' })
+    tapHeavy: SoundData = new SoundData();
 }
 
 /** Ten truong trong FxAudio theo tung FxType. */
@@ -136,6 +156,11 @@ const FX_FIELDS: Record<FxType, keyof FxAudio> = {
     [FxType.TextPop]: 'textPop',
     [FxType.GoatSlam]: 'goatSlam',
     [FxType.ManHappy]: 'manHappy',
+    [FxType.SpeakerMusic]: 'speakerMusic',
+    [FxType.TapPull1]: 'tapPull1',
+    [FxType.TapPull2]: 'tapPull2',
+    [FxType.TapPull3]: 'tapPull3',
+    [FxType.TapHeavy]: 'tapHeavy',
 };
 
 /**
