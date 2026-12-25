@@ -1,0 +1,30 @@
+{
+    "package_version": 2,
+    "name": "ai-logo-remover",
+    "version": "1.0.0",
+    "title": "AI Logo Remover",
+    "description": "Xoá logo AI nhìn thấy được trên ảnh của bạn: Gemini tự động, logo khác thì tô cọ rồi vẽ bù bằng LaMa. Chạy hoàn toàn trên máy.",
+    "author": "Ply",
+    "editor": ">=3.8.0",
+    "main": "./main.js",
+    "panels": {
+        "default": {
+            "title": "AI Logo Remover",
+            "type": "dockable",
+            "main": "./panel.js",
+            "size": { "min-width": 420, "min-height": 400, "width": 760, "height": 720 }
+        }
+    },
+    "contributions": {
+        "menu": [
+            { "path": "Extension", "label": "AI Logo Remover", "message": "open-panel" }
+        ],
+        "messages": {
+            "open-panel": { "methods": ["openPanel"] },
+            "open-image": { "methods": ["openImage"] },
+            "clean-gemini": { "methods": ["cleanGemini"] },
+            "clean-brush": { "methods": ["cleanBrush"] },
+            "save-image": { "methods": ["saveImage"] }
+        }
+    }
+}
