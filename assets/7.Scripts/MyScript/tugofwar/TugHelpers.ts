@@ -67,12 +67,28 @@ export class TugHelpers extends Component {
     /** Vị trí, scale đã căn trong scene. */
     private readonly homes = new Map<Node, { pos: Vec3; scale: Vec3 }>();
     private set = this.ronaldo;
+    /** Yamal đang đứng nhảy: giữ ở giữa màn hình. */
+    private dancer: Node | null = null;
 
     onLoad() {
         for (const n of this.actors()) {
             this.homes.set(n, { pos: n.position.clone(), scale: n.scale.clone() });
             n.active = false;
         }
+    }
+
+    /** Sân lia theo dây, nên giữa màn hình không cố định theo toạ độ sân. */
+    private get middleX() {
+        const { position, scale } = this.arena!.node;
+        return -position.x / scale.x;
+    }
+
+    lateUpdate(dt: number) {
+        const popup = this.set.popup?.node;
+        if (popup?.active) popup.setPosition(this.middleX + this.homes.get(popup)!.pos.x, popup.position.y);
+        if (!this.dancer) return;
+        const { x, y } = this.dancer.position, goal = this.middleX + this.homes.get(this.dancer)!.pos.x;
+        this.dancer.setPosition(x + (goal - x) * (1 - Math.exp(-dt * 8)), y);
     }
 
     play(type: HelperType, user: TugSide, sim: TugSim) {
@@ -91,6 +107,7 @@ export class TugHelpers extends Component {
     /** Trận xong thì dọn hết người trợ giúp. */
     stop() {
         this.unscheduleAllCallbacks();
+        this.dancer = null;
         this.arena!.ronaldo!.setDancing(false);
         this.arena!.messi!.setDancing(false);
         Ply_SoundManager.Ins?.stopFx(FxType.SpeakerMusic);
@@ -109,7 +126,8 @@ export class TugHelpers extends Component {
         const edge = this.halfWidth + 420;
         this.show(n, -edge, pos.y);
         Ply_SoundManager.Ins?.playFxOneShot(FxType.CardWhoosh);
-        this.run(n, [pos], 0.9, () => {
+        this.run(n, [new Vec3(this.middleX + pos.x, pos.y, 0)], 0.9, () => {
+            this.dancer = n;
             sim.applyBoost(this.yamalBoost, this.effectTime, 0.05);
             rival.setDancing(true);
             Ply_SoundManager.Ins?.playLoopFx(FxType.SpeakerMusic);
@@ -122,6 +140,7 @@ export class TugHelpers extends Component {
             this.scheduleOnce(() => {
                 rival.setDancing(false);
                 Ply_SoundManager.Ins?.stopFx(FxType.SpeakerMusic);
+                this.dancer = null;
                 Tween.stopAllByTarget(n);
                 n.setScale(scale);
                 this.run(n, [new Vec3(edge, pos.y, 0)], 0.8, () => { n.active = false; });
